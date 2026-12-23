@@ -1,0 +1,21 @@
+{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "sts:AssumeRole",
+      "Principal": {
+        "Federated": [
+          "acs:ram::<account-id>:oidc-provider/ack-rrsa-<cluster-id>"
+        ]
+      },
+      "Condition": {
+        "StringEquals": {
+          "oidc:iss": "https://oidc-ack-cn-beijing.oss-cn-beijing.aliyuncs.com/<cluster-id>",
+          "oidc:aud": "sts.aliyuncs.com",
+          "oidc:sub": "system:serviceaccount:arch-shelf:arch-shelf"
+        }
+      }
+    }
+  ]
+}

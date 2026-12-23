@@ -1,0 +1,35 @@
+# Shared env vars — safe to mount on both view and writer pods.
+# No OSS, no RRSA, no writer-only settings here.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: arch-shelf-config
+  namespace: arch-shelf
+data:
+  SHELF_LISTEN: ":8080"
+  SHELF_DATA_DIR: "/data"
+  SHELF_VIEW_HOST: "shelf.example.com"
+  SHELF_ADMIN_HOST: "shelf-admin.example.com"
+  SHELF_MAX_BODY_BYTES: "20971520"
+  # SHELF_EMAIL_DOMAIN is required for serve; set in overlay-configmap.yaml
+---
+# Writer-only env vars — mounted only on the writer StatefulSet and restore initContainer.
+# Contains OSS, RRSA ARNs and writer-specific settings; not mounted on view pods.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: arch-shelf-writer-config
+  namespace: arch-shelf
+data:
+  SHELF_METRICS_LISTEN: ":9090"
+  SHELF_CSRF_KEY_FILE: "/etc/arch-shelf/csrf/key"
+  SHELF_OSS_ENDPOINT: "oss-cn-beijing-internal.aliyuncs.com"
+  SHELF_OSS_REGION: "cn-beijing"
+  SHELF_BACKEND: "oss"
+  SHELF_MAX_CONCURRENT_WRITES: "8"
+  SHELF_RECONCILE_SCHEDULE: "03:00"
+  SHELF_INTERNAL_LISTEN: "127.0.0.1:8081"
+  # Placeholders — set in overlay
+  # SHELF_OSS_BUCKET: "<bucket>"
+  # ALIBABA_CLOUD_ROLE_ARN: "<role-arn>"
+  # ALIBABA_CLOUD_OIDC_PROVIDER_ARN: "<oidc-provider-arn>"

@@ -1,0 +1,33 @@
+# All placeholders that must be filled before launch are collected here.
+# This is the single place to edit for environment-specific values.
+#
+# arch-shelf-overlay-config  — shared: mounted on both view and writer.
+# arch-shelf-writer-overlay-config — writer only: OSS and RRSA values.
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: arch-shelf-overlay-config
+  namespace: arch-shelf
+data:
+  # Company email domain for oauth2-proxy and app
+  SHELF_EMAIL_DOMAIN: "<company-domain>"
+  # Optional: shown in page titles as "<org> Arch Shelf".
+  SHELF_ORG_NAME: ""
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: arch-shelf-writer-overlay-config
+  namespace: arch-shelf
+data:
+  # OSS bucket name, e.g. arch-shelf-pages-abc123
+  SHELF_OSS_BUCKET: "<bucket>"
+
+  # RAM role ARN for RRSA — copy from ACK console > Security > RRSA
+  # Format: acs:ram::<account-id>:role/arch-shelf-oss
+  ALIBABA_CLOUD_ROLE_ARN: "acs:ram::<account-id>:role/arch-shelf-oss"
+
+  # OIDC provider ARN — copy from ACK console > Security > RRSA
+  # Format: acs:ram::<account-id>:oidc-provider/ack-rrsa-<cluster-id>
+  ALIBABA_CLOUD_OIDC_PROVIDER_ARN: "acs:ram::<account-id>:oidc-provider/ack-rrsa-<cluster-id>"

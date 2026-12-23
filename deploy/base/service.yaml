@@ -1,0 +1,53 @@
+---
+# Service for the view Deployment
+apiVersion: v1
+kind: Service
+metadata:
+  name: arch-shelf-view
+  namespace: arch-shelf
+spec:
+  selector:
+    app.kubernetes.io/name: arch-shelf
+    app.kubernetes.io/component: view
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+      protocol: TCP
+---
+# Service for the writer StatefulSet (HTTP + metrics)
+apiVersion: v1
+kind: Service
+metadata:
+  name: arch-shelf-writer
+  namespace: arch-shelf
+spec:
+  selector:
+    app.kubernetes.io/name: arch-shelf
+    app.kubernetes.io/component: writer
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+      protocol: TCP
+    - name: metrics
+      port: 9090
+      targetPort: 9090
+      protocol: TCP
+---
+# Headless Service required by the StatefulSet
+apiVersion: v1
+kind: Service
+metadata:
+  name: arch-shelf-writer-headless
+  namespace: arch-shelf
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: arch-shelf
+    app.kubernetes.io/component: writer
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP

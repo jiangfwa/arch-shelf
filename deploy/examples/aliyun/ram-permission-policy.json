@@ -1,0 +1,27 @@
+{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "oss:PutObject",
+        "oss:GetObject",
+        "oss:DeleteObject"
+      ],
+      "Resource": "acs:oss:*:<account-id>:<bucket>/pages/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "oss:ListObjects",
+        "oss:ListObjectVersions"
+      ],
+      "Resource": "acs:oss:*:<account-id>:<bucket>",
+      "Condition": {
+        "StringLike": {
+          "oss:Prefix": "pages/*"
+        }
+      }
+    }
+  ]
+}

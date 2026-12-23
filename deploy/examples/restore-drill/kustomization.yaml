@@ -1,0 +1,84 @@
+# Restore drill: an isolated copy of the writer and view in namespace
+# arch-shelf-drill. It restores from the live bucket into its own empty PVC with
+# a read-only RAM role, has no Ingress and no oauth2-proxy, and never runs the
+# scheduled reconcile. See docs/deploy.md.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: arch-shelf-drill
+
+# Built on the live overlay, so the image tag and placeholders are the same
+# ones filled in for prod.
+resources:
+  - ../prod
+
+patches:
+  # Drop everything the drill must not have: routes and login.
+  - target: {kind: Ingress}
+    patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: Ingress
+      metadata: {name: any}
+  - target: {kind: Deployment, name: oauth2-proxy}
+    patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: oauth2-proxy}
+  - target: {kind: Service, name: oauth2-proxy}
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata: {name: oauth2-proxy}
+  - target: {kind: ConfigMap, name: oauth2-proxy-config}
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: {name: oauth2-proxy-config}
+  - target: {kind: PodDisruptionBudget, name: oauth2-proxy}
+    patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata: {name: oauth2-proxy}
+  # The namespace is created by scripts/restore-drill.sh (a new one each run),
+  # so the overlay must not carry it.
+  - target: {kind: Namespace}
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Namespace
+      metadata: {name: any}
+  # A fresh PVC so the drill starts empty. Same StorageClass, new subpath.
+  - target: {kind: PersistentVolumeClaim, name: arch-shelf-data}
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: arch-shelf-drill-data
+  - target: {kind: StatefulSet, name: arch-shelf-writer}
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/volumes/0/persistentVolumeClaim/claimName
+        value: arch-shelf-drill-data
+  - target: {kind: Deployment, name: arch-shelf-view}
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/volumes/0/persistentVolumeClaim/claimName
+        value: arch-shelf-drill-data
+      - op: replace
+        path: /spec/replicas
+        value: 1
+  # Read-only RAM role, and a schedule far away so reconcile never runs.
+  - target: {kind: ConfigMap, name: arch-shelf-writer-overlay-config}
+    patch: |-
+      - op: replace
+        path: /data/ALIBABA_CLOUD_ROLE_ARN
+        value: "acs:ram::<account-id>:role/arch-shelf-oss-readonly"
+  - target: {kind: ConfigMap, name: arch-shelf-writer-config}
+    patch: |-
+      - op: replace
+        path: /data/SHELF_RECONCILE_SCHEDULE
+        value: "never"

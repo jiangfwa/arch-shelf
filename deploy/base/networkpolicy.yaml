@@ -1,0 +1,132 @@
+---
+# Ingress: allow ingress-nginx controller pods to reach any arch-shelf pod on 8080.
+# Selector name=arch-shelf covers both view and writer pods.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: arch-shelf-ingress
+  namespace: arch-shelf
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: arch-shelf
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/component: controller
+      ports:
+        - port: 8080
+          protocol: TCP
+---
+# Ingress: allow ingress-nginx controller pods to reach oauth2-proxy on 4180.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: oauth2-proxy-ingress
+  namespace: arch-shelf
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: oauth2-proxy
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/component: controller
+      ports:
+        - port: 4180
+          protocol: TCP
+---
+# Egress for view pods: DNS and NAS only. No OSS, no STS, no internet.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: arch-shelf-view-egress
+  namespace: arch-shelf
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: arch-shelf
+      app.kubernetes.io/component: view
+  policyTypes:
+    - Egress
+  egress:
+    # DNS
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    # NAS (NFSv3)
+    - ports:
+        - port: 2049
+          protocol: TCP
+---
+# Egress for writer pod: DNS, NAS and HTTPS for OSS/STS.
+# OSS internal endpoint (oss-cn-beijing-internal.aliyuncs.com) and STS (443).
+# Allows all 443 destinations; tighten to specific CIDRs later if needed.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: arch-shelf-writer-egress
+  namespace: arch-shelf
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: arch-shelf
+      app.kubernetes.io/component: writer
+  policyTypes:
+    - Egress
+  egress:
+    # DNS
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    # NAS (NFSv3)
+    - ports:
+        - port: 2049
+          protocol: TCP
+    # OSS internal endpoint (oss-cn-beijing-internal.aliyuncs.com) and STS (443).
+    # Allows all 443 destinations; tighten to specific CIDRs later if needed.
+    - ports:
+        - port: 443
+          protocol: TCP
+---
+# Egress for oauth2-proxy: DNS and the OIDC provider (443).
+# Allows all 443 destinations; tighten to specific CIDRs later if needed.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: oauth2-proxy-egress
+  namespace: arch-shelf
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: oauth2-proxy
+  policyTypes:
+    - Egress
+  egress:
+    # DNS
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    # OIDC provider (443).
+    # Allows all 443 destinations; tighten to specific CIDRs later if needed.
+    - ports:
+        - port: 443
+          protocol: TCP

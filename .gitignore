@@ -1,0 +1,7 @@
+/app/arch-shelf
+/app/bin/
+*.out
+.DS_Store
+.env
+*.local
+drill-report.json

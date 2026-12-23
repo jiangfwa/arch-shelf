@@ -1,0 +1,28 @@
+# Strategic merge patch: set email_domains to the company email domain.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: oauth2-proxy-config
+  namespace: arch-shelf
+data:
+  oauth2_proxy.cfg: |
+    provider = "oidc"
+    provider_display_name = "SSO"
+    oidc_issuer_url = "<oidc-issuer-url>"
+    oidc_enabled_signing_algs = ["RS256"]
+    # redirect_url is not set; oauth2-proxy derives it from X-Forwarded-Host (reverse_proxy=true)
+    scope = "openid email profile offline_access"
+    code_challenge_method = "S256"
+    email_domains = ["<company-domain>"]
+    upstreams = ["static://202"]
+    cookie_refresh = "5m"
+    cookie_expire = "168h"
+    validate_url = "<oidc-userinfo-url>"
+    # no cookie_domains: cookie is scoped to the host that initiated login
+    whitelist_domains = ["shelf.example.com", "shelf-admin.example.com"]
+    cookie_secure = true
+    cookie_samesite = "lax"
+    session_store_type = "cookie"
+    reverse_proxy = true
+    set_xauthrequest = true
+    skip_provider_button = true

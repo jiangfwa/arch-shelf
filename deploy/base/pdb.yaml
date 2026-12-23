@@ -1,0 +1,25 @@
+---
+# PDB for view Deployment (2 replicas, minAvailable 1 allows rolling updates and drain)
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: arch-shelf-view
+  namespace: arch-shelf
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: arch-shelf
+      app.kubernetes.io/component: view
+---
+# PDB for oauth2-proxy
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: oauth2-proxy
+  namespace: arch-shelf
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: oauth2-proxy

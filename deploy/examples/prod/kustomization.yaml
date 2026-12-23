@@ -1,0 +1,31 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  - overlay-configmap.yaml
+
+# Patch image tags here — single place to update before each deploy
+images:
+  - name: arch-shelf
+    newName: <image-repo>
+    # Replace <tag> with the actual image tag, e.g. v0.1.0
+    newTag: "<tag>"
+
+patches:
+  # Patch oauth2-proxy ConfigMap to set actual email_domains
+  - path: patch-oauth2proxy-emaildomain.yaml
+    target:
+      kind: ConfigMap
+      name: oauth2-proxy-config
+  # The PVC that holds the pages. Both workloads mount it as volume "data".
+  # After a rebuild onto a new PVC (scripts/rebuild-pvc.sh), change the value
+  # in data-pvc.yaml here so every later apply keeps the new volume.
+  - path: data-pvc.yaml
+    target:
+      kind: Deployment
+      name: arch-shelf-view
+  - path: data-pvc.yaml
+    target:
+      kind: StatefulSet
+      name: arch-shelf-writer

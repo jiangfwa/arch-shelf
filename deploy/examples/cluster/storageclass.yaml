@@ -1,0 +1,18 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: arch-shelf-nas
+provisioner: nasplugin.csi.alibabacloud.com
+parameters:
+  containerNetworkFileSystem: <cnfs-name>
+  volumeAs: subpath
+  path: /arch-shelf
+reclaimPolicy: Retain
+mountOptions:
+  - nolock
+  - tcp
+  - noresvport
+  - vers=3
+  - actimeo=1
+volumeBindingMode: Immediate
+allowVolumeExpansion: true

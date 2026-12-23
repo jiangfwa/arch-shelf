@@ -1,0 +1,26 @@
+{
+  "Version": "1",
+  "Statement": [
+    {
+      "Effect": "Deny",
+      "Principal": {
+        "RAM": ["*"]
+      },
+      "Action": [
+        "oss:DeleteObjectVersion",
+        "oss:PutBucketVersioning",
+        "oss:PutBucketLifecycle",
+        "oss:DeleteBucket"
+      ],
+      "Resource": [
+        "acs:oss:*:<account-id>:<bucket>",
+        "acs:oss:*:<account-id>:<bucket>/*"
+      ],
+      "Condition": {
+        "StringNotEquals": {
+          "acs:PrincipalType": "RootAccount"
+        }
+      }
+    }
+  ]
+}

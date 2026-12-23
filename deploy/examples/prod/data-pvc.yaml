@@ -1,0 +1,9 @@
+# Name of the PVC with the pages, mounted by arch-shelf-view and
+# arch-shelf-writer as volume "data". scripts/rebuild-pvc.sh checks that this
+# file names the new PVC before it turns traffic back on.
+- op: test
+  path: /spec/template/spec/volumes/0/name
+  value: data
+- op: replace
+  path: /spec/template/spec/volumes/0/persistentVolumeClaim/claimName
+  value: arch-shelf-data

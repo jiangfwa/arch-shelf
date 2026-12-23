@@ -1,0 +1,144 @@
+---
+# View host: all paths through oauth2-proxy auth → arch-shelf-view.
+# cert-manager annotation here (and arch-shelf-admin below) issues the TLS certs.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  labels:
+    arch-shelf/ingress: "true"
+  name: arch-shelf-view
+  namespace: arch-shelf
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: "http://oauth2-proxy.arch-shelf.svc.cluster.local/oauth2/auth"
+    nginx.ingress.kubernetes.io/auth-signin: "https://shelf.example.com/oauth2/start?rd=$escaped_request_uri"
+    nginx.ingress.kubernetes.io/auth-response-headers: "X-Auth-Request-Email"
+    cert-manager.io/cluster-issuer: <cluster-issuer>
+spec:
+  ingressClassName: <ingress-class>
+  tls:
+    - hosts:
+        - shelf.example.com
+      secretName: arch-shelf-view-tls
+  rules:
+    - host: shelf.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: arch-shelf-view
+                port:
+                  number: 80
+---
+# View host: /oauth2/ to oauth2-proxy (no auth annotation, no cert-manager annotation)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  labels:
+    arch-shelf/ingress: "true"
+  name: arch-shelf-view-oauth2
+  namespace: arch-shelf
+spec:
+  ingressClassName: <ingress-class>
+  tls:
+    - hosts:
+        - shelf.example.com
+      secretName: arch-shelf-view-tls
+  rules:
+    - host: shelf.example.com
+      http:
+        paths:
+          - path: /oauth2/
+            pathType: Prefix
+            backend:
+              service:
+                name: oauth2-proxy
+                port:
+                  number: 80
+---
+# Admin host: / and other paths through oauth2-proxy auth → arch-shelf-writer.
+# cert-manager annotation here issues the admin TLS cert.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  labels:
+    arch-shelf/ingress: "true"
+  name: arch-shelf-admin
+  namespace: arch-shelf
+  annotations:
+    nginx.ingress.kubernetes.io/auth-url: "http://oauth2-proxy.arch-shelf.svc.cluster.local/oauth2/auth"
+    nginx.ingress.kubernetes.io/auth-signin: "https://shelf-admin.example.com/oauth2/start?rd=$escaped_request_uri"
+    nginx.ingress.kubernetes.io/auth-response-headers: "X-Auth-Request-Email"
+    cert-manager.io/cluster-issuer: <cluster-issuer>
+spec:
+  ingressClassName: <ingress-class>
+  tls:
+    - hosts:
+        - shelf-admin.example.com
+      secretName: arch-shelf-admin-tls
+  rules:
+    - host: shelf-admin.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: arch-shelf-writer
+                port:
+                  number: 80
+---
+# Admin host: /api/ without auth (app validates Bearer token itself) → arch-shelf-writer.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  labels:
+    arch-shelf/ingress: "true"
+  name: arch-shelf-admin-api
+  namespace: arch-shelf
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "20m"
+spec:
+  ingressClassName: <ingress-class>
+  tls:
+    - hosts:
+        - shelf-admin.example.com
+      secretName: arch-shelf-admin-tls
+  rules:
+    - host: shelf-admin.example.com
+      http:
+        paths:
+          - path: /api/
+            pathType: Prefix
+            backend:
+              service:
+                name: arch-shelf-writer
+                port:
+                  number: 80
+---
+# Admin host: /oauth2/ to oauth2-proxy (no auth annotation, no cert-manager annotation)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  labels:
+    arch-shelf/ingress: "true"
+  name: arch-shelf-admin-oauth2
+  namespace: arch-shelf
+spec:
+  ingressClassName: <ingress-class>
+  tls:
+    - hosts:
+        - shelf-admin.example.com
+      secretName: arch-shelf-admin-tls
+  rules:
+    - host: shelf-admin.example.com
+      http:
+        paths:
+          - path: /oauth2/
+            pathType: Prefix
+            backend:
+              service:
+                name: oauth2-proxy
+                port:
+                  number: 80

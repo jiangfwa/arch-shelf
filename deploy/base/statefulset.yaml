@@ -1,0 +1,167 @@
+# arch-shelf-writer StatefulSet: single writer, read-write NAS, RRSA, CSRF.
+# Serves the admin host, runs restore on startup and reconcile on schedule.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: arch-shelf-writer
+  namespace: arch-shelf
+spec:
+  replicas: 1
+  serviceName: arch-shelf-writer-headless
+  podManagementPolicy: OrderedReady
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: arch-shelf
+      app.kubernetes.io/component: writer
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: arch-shelf
+        app.kubernetes.io/component: writer
+    spec:
+      serviceAccountName: arch-shelf
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 150
+      securityContext:
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        runAsNonRoot: true
+      initContainers:
+        - name: restore
+          image: arch-shelf:latest
+          args: ["restore"]
+          envFrom:
+            - configMapRef:
+                name: arch-shelf-config
+            - configMapRef:
+                name: arch-shelf-writer-config
+          env:
+            - name: TZ
+              value: Asia/Shanghai
+            - name: SHELF_EMAIL_DOMAIN
+              valueFrom:
+                configMapKeyRef:
+                  name: arch-shelf-overlay-config
+                  key: SHELF_EMAIL_DOMAIN
+            - name: SHELF_OSS_BUCKET
+              valueFrom:
+                configMapKeyRef:
+                  name: arch-shelf-writer-overlay-config
+                  key: SHELF_OSS_BUCKET
+            - name: ALIBABA_CLOUD_ROLE_ARN
+              valueFrom:
+                configMapKeyRef:
+                  name: arch-shelf-writer-overlay-config
+                  key: ALIBABA_CLOUD_ROLE_ARN
+            - name: ALIBABA_CLOUD_OIDC_PROVIDER_ARN
+              valueFrom:
+                configMapKeyRef:
+                  name: arch-shelf-writer-overlay-config
+                  key: ALIBABA_CLOUD_OIDC_PROVIDER_ARN
+            - name: ALIBABA_CLOUD_OIDC_TOKEN_FILE
+              value: /var/run/secrets/ack.alibabacloud.com/rrsa-tokens/token
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: rrsa-token
+              mountPath: /var/run/secrets/ack.alibabacloud.com/rrsa-tokens
+              readOnly: true
+      containers:
+        - name: arch-shelf
+          image: arch-shelf:latest
+          args: ["serve", "--role=writer"]
+          envFrom:
+            - configMapRef:
+                name: arch-shelf-config
+            - configMapRef:
+                name: arch-shelf-writer-config
+          env:
+            - name: TZ
+              value: Asia/Shanghai
+            - name: SHELF_EMAIL_DOMAIN
+              valueFrom:
+                configMapKeyRef:
+                  name: arch-shelf-overlay-config
+                  key: SHELF_EMAIL_DOMAIN
+            - name: SHELF_OSS_BUCKET
+              valueFrom:
+                configMapKeyRef:
+                  name: arch-shelf-writer-overlay-config
+                  key: SHELF_OSS_BUCKET
+            - name: ALIBABA_CLOUD_ROLE_ARN
+              valueFrom:
+                configMapKeyRef:
+                  name: arch-shelf-writer-overlay-config
+                  key: ALIBABA_CLOUD_ROLE_ARN
+            - name: ALIBABA_CLOUD_OIDC_PROVIDER_ARN
+              valueFrom:
+                configMapKeyRef:
+                  name: arch-shelf-writer-overlay-config
+                  key: ALIBABA_CLOUD_OIDC_PROVIDER_ARN
+            - name: ALIBABA_CLOUD_OIDC_TOKEN_FILE
+              value: /var/run/secrets/ack.alibabacloud.com/rrsa-tokens/token
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: metrics
+              containerPort: 9090
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: csrf-secret
+              mountPath: /etc/arch-shelf/csrf
+              readOnly: true
+            - name: rrsa-token
+              mountPath: /var/run/secrets/ack.alibabacloud.com/rrsa-tokens
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: arch-shelf-data
+        - name: csrf-secret
+          secret:
+            secretName: arch-shelf-csrf
+        - name: rrsa-token
+          projected:
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  expirationSeconds: 3600
+                  audience: sts.aliyuncs.com
+        - name: tmp
+          emptyDir: {}
