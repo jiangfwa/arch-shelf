@@ -3,9 +3,7 @@
   "Statement": [
     {
       "Effect": "Deny",
-      "Principal": {
-        "RAM": ["*"]
-      },
+      "Principal": ["*"],
       "Action": [
         "oss:DeleteObjectVersion",
         "oss:PutBucketVersioning",
@@ -15,12 +13,7 @@
       "Resource": [
         "acs:oss:*:<account-id>:<bucket>",
         "acs:oss:*:<account-id>:<bucket>/*"
-      ],
-      "Condition": {
-        "StringNotEquals": {
-          "acs:PrincipalType": "RootAccount"
-        }
-      }
+      ]
     }
   ]
 }
