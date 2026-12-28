@@ -29,6 +29,8 @@ browser / agent
 - **Restore and reconcile.** `restore` runs before the writer starts and copies back any page that is in object storage but missing on the volume. The daily reconcile compares each page's latest object version or delete marker with the volume and fixes the difference.
 - **verify** is read-only. It compares every page on the volume with object storage by SHA-256. Use it before you send traffic to a rebuilt volume.
 
+Before you deploy, read [Security model](docs/deploy.md#security-model-who-sets-the-identity-header): the pods must be reachable only through the Ingress.
+
 The storage backend is Alibaba Cloud OSS, with credentials from RRSA or any source that `aliyun/credentials-go` supports. There is also a local filesystem backend for development and tests. Other object stores need a new implementation of `app/internal/backup.Backend`.
 
 ## Repository layout

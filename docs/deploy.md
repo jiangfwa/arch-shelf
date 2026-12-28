@@ -69,13 +69,42 @@ kubectl -n arch-shelf exec arch-shelf-writer-0 -c arch-shelf -- /arch-shelf veri
 kubectl kustomize <your-overlay> | kubectl apply -f - --selector='arch-shelf/ingress'
 ```
 
+## Security model: who sets the identity header
+
+The writer trusts the request header `X-Auth-Request-Email` on the admin host (every path except `/api/`). It does not check a signature. ingress-nginx sets this header from the oauth2-proxy answer (`auth-response-headers`), which replaces any value the client sent. The header is only safe while **every request to the pods comes through that Ingress**. Anyone who can reach a pod another way can send a made-up email and act as that user: create tokens, then upload or delete pages in that user's folder.
+
+Keep these true:
+
+- Only the ingress-nginx controller can reach the pods. `deploy/base/networkpolicy.yaml` allows pods labeled `app.kubernetes.io/component: controller` in namespace `ingress-nginx`. Check those labels against your controller and change the policy if they differ. Your CNI must enforce NetworkPolicy; some clusters accept the object and ignore it.
+- Keep the Services `ClusterIP`. Do not add a NodePort, LoadBalancer, a second Ingress without the auth annotations, or a mesh route to the pods.
+- Do not delete the NetworkPolicies to debug connectivity. Fix the selector instead.
+- Anyone with `pods/exec` or `pods/portforward` in the namespace can reach a pod directly, so they can act as any user. Give those rights only to people who already administer the site.
+
+Check after the first launch and after network changes:
+
+```bash
+# 1. A pod in another namespace cannot reach the writer (expect a timeout, not a response).
+kubectl run np-test --rm -it --restart=Never --image=curlimages/curl -n default -- \
+  curl -sS --connect-timeout 5 http://arch-shelf-writer.arch-shelf.svc.cluster.local/healthz
+
+# 2. A made-up header without a login is ignored (expect a 302 to the login page).
+curl -s -o /dev/null -w '%{http_code}\n' -H 'X-Auth-Request-Email: someone@<company-domain>' \
+  https://shelf-admin.example.com/
+
+# 3. Logged in as yourself, a made-up header in the browser request still shows your own folder
+#    on the token page (ingress-nginx replaced it).
+```
+
 ## Operations
 
 - **Manual reconcile:** `kubectl -n arch-shelf exec arch-shelf-writer-0 -c arch-shelf -- /arch-shelf reconcile`.
 - **Revoke someone's tokens:** `... -- /arch-shelf revoke-user <user>`.
 - **Rebuild onto a new volume:** `KUBE_CONTEXT=... SHELF_OVERLAY=<your-overlay> scripts/rebuild-pvc.sh <new-pvc>`. It turns traffic off, stops the old pods and the scheduled reconcile, restores, checks the pods and runs `verify`, and only then turns traffic back on. On any failure it stops with traffic off.
 - **Restore drill:** `KUBE_CONTEXT=... SHELF_DRILL_OVERLAY=<drill-overlay> scripts/restore-drill.sh run`, then `cleanup` as a separate step after a pass. The drill uses its own namespace, volume and a read-only RAM role.
-- **Writer node lost:** a StatefulSet does not move its pod on its own. Check that the node is really down, then `kubectl -n arch-shelf delete pod arch-shelf-writer-0 --grace-period=0 --force`. Viewing keeps working; uploads fail until the new pod is Ready.
+- **Writer node lost:** a StatefulSet does not move its pod on its own, and that is on purpose. The design needs exactly one writer; the lock that orders uploads, deletes and reconcile lives inside that one process. A node that the API server cannot see may still be running the old writer, and it may still reach the NAS share and OSS. If you force-delete the pod while the old process runs, a second writer starts on the same volume and the two can overwrite each other's files and backups.
+  1. Make sure the old writer cannot write any more. Do one of these: power off or stop the node (in the cloud console or through your provider's CLI), or cut it off from storage and the network. "NotReady" in `kubectl get nodes` is not enough.
+  2. Only then run `kubectl -n arch-shelf delete pod arch-shelf-writer-0 --grace-period=0 --force`. A new writer starts on another node; its restore step fills in any pages missing from the volume.
+  3. If you cannot confirm step 1, leave the pod as it is. Viewing keeps working from the view pods; uploads fail until the node comes back.
 - **Rollback:** change the single image tag in your overlay and apply again. It covers the view, the writer and the restore initContainer.
 
 ## Upload from an agent
